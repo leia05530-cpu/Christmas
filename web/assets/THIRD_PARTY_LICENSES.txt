@@ -1,0 +1,6 @@
+第三方 CC0 公共领域资产说明
+================================
+player_hero.glb      —— KayKit Character Pack: Adventures 1.0（作者 Kay Lousberg, kaylousberg.com），CC0 1.0
+reindeer_stag.glb    —— Quaternius Ultimate Animated Animals「Stag」（quaternius.com），CC0 1.0
+carousel_horse.glb   —— Quaternius Ultimate Animated Animals「Horse_White」（quaternius.com），CC0 1.0
+以上资产均为公共领域授权，可自由用于个人与商业项目。

@@ -1,0 +1,23 @@
+# 历史备份与重复打包目录（不纳入版本控制）
+backups_v28_glbs/
+backups_v30_cleanup/
+legacy_assets_backup/
+downloaded_models/
+极光圣诞分享网页/
+极光圣诞夜3D_桌面启动包/
+
+# 打包产物与 Blender 大体积工程/自动备份
+*.zip
+*.exe
+*.blend
+*.blend1
+
+# Python / 系统 / 编辑器缓存
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/
+.idea/

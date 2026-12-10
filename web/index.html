@@ -1,0 +1,2400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#030714" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" type="image/x-icon" href="./favicon.ico" />
+  <title>极光圣诞奇幻乐园 · Aurora Wonderland 3D</title>
+  <script>
+    /* 手机扫码首帧即刻切入全屏横屏视野（兼容微信内置浏览器 / iOS Safari / 安卓系统竖屏锁定） */
+    (function () {
+      function applyPreLandscape() {
+        var docEl = document.documentElement;
+        var vv = window.visualViewport;
+        var w = Math.max(2, Math.round((vv && vv.width) || window.innerWidth || 1280));
+        var h = Math.max(2, Math.round((vv && vv.height) || window.innerHeight || 800));
+        var minS = Math.min(w, h);
+        var maxS = Math.max(w, h);
+        var fine = !!(window.matchMedia && window.matchMedia('(any-pointer: fine)').matches);
+        var coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+        var touch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+        var mobUA = /Android|iPhone|iPad|iPod|Mobile|MicroMessenger/i.test(navigator.userAgent || '');
+        var handheld = (mobUA && minS <= 960) || (!fine && coarse && minS <= 920 && maxS <= 1180) || (!fine && touch && minS <= 560) || (maxS <= 900 && minS <= 500);
+        if (handheld && w < h) {
+          docEl.classList.add('force-mobile-landscape');
+          docEl.style.setProperty('--phys-w', w + 'px');
+          docEl.style.setProperty('--phys-h', h + 'px');
+          docEl.style.setProperty('--app-w', h + 'px');
+          docEl.style.setProperty('--app-h', w + 'px');
+        } else {
+          docEl.classList.remove('force-mobile-landscape');
+          docEl.style.removeProperty('--phys-w');
+          docEl.style.removeProperty('--phys-h');
+          docEl.style.removeProperty('--app-w');
+          docEl.style.removeProperty('--app-h');
+        }
+      }
+      applyPreLandscape();
+      window.addEventListener('resize', applyPreLandscape);
+    })();
+  </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --glass-bg: rgba(8, 15, 32, 0.64);
+      --glass-border: rgba(246, 214, 140, 0.30);
+      --accent-cyan: #5ef5df;
+      --accent-gold: #f5ce74;
+      --accent-rose: #ff6b98;
+      --text-main: #f9f6ef;
+      --text-dim: rgba(235, 228, 214, 0.78);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    input, textarea, select {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #020617;
+      font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      color: var(--text-main);
+    }
+
+    /* 手机竖握扫码时自动 90° 顺时针横屏铺满视口（body transform 使其成为全部 fixed 子元素的横屏参照容器！） */
+    html.force-mobile-landscape {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #020617;
+    }
+    html.force-mobile-landscape body {
+      position: fixed;
+      top: 0;
+      left: var(--phys-w, 100vw);
+      width: var(--app-w, 100vh);
+      height: var(--app-h, 100vw);
+      transform-origin: 0 0;
+      transform: rotate(90deg);
+      overflow: hidden;
+    }
+
+    /* 沉浸漫游状态下全局隐藏鼠标箭头，按 ESC 才显示鼠标箭头！ */
+    body.immersive-look,
+    body.immersive-look canvas,
+    body.immersive-look #canvas-container {
+      cursor: none !important;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* 加载遮罩 */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 50% 35%, #0c224a 0%, #030714 75%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      transition: opacity 0.7s ease, visibility 0.7s ease;
+    }
+
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-star {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 2px solid rgba(46, 245, 216, 0.25);
+      border-top-color: var(--accent-cyan);
+      border-right-color: var(--accent-gold);
+      animation: spin 1.1s linear infinite;
+      box-shadow: 0 0 28px rgba(46, 245, 216, 0.35);
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loader-title {
+      font-size: 21px;
+      letter-spacing: 4px;
+      background: linear-gradient(90deg, #86ffec, #ffd778, #f472b6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-weight: 700;
+    }
+
+    .loader-sub {
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+
+    /* 悬浮设施交互气泡（零GPU合成回读开销，彻底消除鼠标悬停/点击切换卡顿） */
+    #hover-tip {
+      position: fixed;
+      top: 0;
+      left: 0;
+      transform: translate(-50%, -100%);
+      z-index: 15;
+      pointer-events: none;
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(8, 18, 42, 0.94);
+      border: 1px solid rgba(255, 212, 102, 0.72);
+      color: #fff6d6;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+      opacity: 0;
+      will-change: transform, opacity;
+      transition: opacity 0.14s ease;
+    }
+
+    #hover-tip.visible {
+      opacity: 1;
+    }
+
+    /* 近距离游乐设施互动悬浮条（手机端可直接点击登车/下车！） */
+    #ride-prompt {
+      position: fixed;
+      bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 14;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(10, 24, 54, 0.93);
+      border: 1px solid var(--accent-cyan);
+      color: #e6fffb;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.48);
+      pointer-events: none;
+      cursor: pointer;
+      opacity: 0;
+      will-change: opacity;
+      transition: opacity 0.2s ease;
+      max-width: calc(100vw - 24px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #ride-prompt.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* v25.0 星核创世 · 银河粒子圣诞树螺旋展开开场期间自动收起全屏 HUD，结束后丝滑淡入！ */
+    .top-hud-bar,
+    .camera-dock,
+    #mobile-touch-controls {
+      transition: opacity 0.65s ease, transform 0.65s ease;
+    }
+    body.genesis-intro-playing .top-hud-bar {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transform: translateY(-16px);
+    }
+    body.genesis-intro-playing .camera-dock {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transform: translateX(-50%) translateY(20px);
+    }
+    body.genesis-intro-playing #mobile-touch-controls,
+    body.genesis-intro-playing #ride-prompt,
+    body.genesis-intro-playing .control-panel,
+    body.genesis-intro-playing #toast-wish,
+    body.genesis-intro-playing #story-journal-card,
+    body.genesis-intro-playing #story-mini-pill,
+    body.genesis-intro-playing #npc-speech-pill,
+    body.genesis-intro-playing #cozy-stage-dock {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    body.genesis-intro-playing #lb-make-mascot {
+      display: none !important;
+    }
+
+    @keyframes blessingBreathe {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.91; }
+    }
+    #blessing-canvas.blessing-static-breathe {
+      animation: blessingBreathe 3.2s ease-in-out infinite;
+      will-change: opacity;
+    }
+
+    /* v36.4 《平安夜暖冬物语》可折叠童话绘本引导卡（纯实色丝绒深蓝渐变，零 backdrop-filter 合成器回读开销！） */
+    #story-journal-card {
+      position: fixed;
+      top: calc(96px + env(safe-area-inset-top, 0px));
+      left: max(16px, env(safe-area-inset-left, 0px));
+      width: min(318px, calc(100vw - 32px));
+      z-index: 12;
+      padding: 11px 14px 12px;
+      border-radius: 16px;
+      background: linear-gradient(155deg, rgba(10, 22, 48, 0.93), rgba(16, 28, 58, 0.90));
+      border: 1px solid rgba(255, 218, 138, 0.52);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 245, 215, 0.16);
+      pointer-events: auto;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #story-journal-card.collapsed,
+    body.riding-attraction #story-journal-card,
+    body.modal-or-cover-open #story-journal-card,
+    body.cozy-stage-open #story-journal-card {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px) scale(0.97);
+    }
+    .story-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .story-ch-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: #ffe28a;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: rgba(245, 188, 66, 0.16);
+      border: 1px solid rgba(255, 214, 118, 0.42);
+    }
+    .story-star-pips {
+      display: inline-flex;
+      gap: 3px;
+      font-size: 12px;
+      margin-left: auto;
+    }
+    .story-pip {
+      color: rgba(255, 255, 255, 0.22);
+      transition: color 0.2s ease, text-shadow 0.2s ease;
+    }
+    .story-pip.cur {
+      color: rgba(255, 226, 138, 0.62);
+    }
+    .story-pip.lit {
+      color: #ffd866;
+      text-shadow: 0 0 8px rgba(255, 206, 84, 0.85);
+    }
+    #story-card-toggle {
+      background: transparent;
+      border: none;
+      color: rgba(235, 228, 214, 0.72);
+      font-size: 11px;
+      cursor: pointer;
+      padding: 1px 4px;
+    }
+    #story-card-toggle:hover {
+      color: #ffffff;
+    }
+    #story-ch-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #fff6dc;
+      margin-bottom: 4px;
+      letter-spacing: 0.4px;
+    }
+    #story-ch-desc {
+      font-size: 11.5px;
+      line-height: 1.48;
+      color: rgba(234, 242, 255, 0.86);
+      margin-bottom: 8px;
+    }
+    .story-card-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .story-act-pill {
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid rgba(255, 218, 132, 0.58);
+      background: linear-gradient(135deg, rgba(188, 128, 32, 0.46), rgba(24, 118, 118, 0.48));
+      color: #fff8e2;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .story-act-pill:hover {
+      transform: translateY(-1px);
+      border-color: #ffe89e;
+    }
+    .story-act-pill.sec {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(110, 245, 226, 0.52);
+      color: #d8fff8;
+    }
+    #story-mini-pill {
+      position: fixed;
+      top: calc(92px + env(safe-area-inset-top, 0px));
+      left: max(16px, env(safe-area-inset-left, 0px));
+      z-index: 12;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #ffe8a2;
+      background: rgba(10, 22, 48, 0.88);
+      border: 1px solid rgba(255, 214, 118, 0.58);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #story-mini-pill.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    body.riding-attraction #story-mini-pill,
+    body.modal-or-cover-open #story-mini-pill {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    /* 3D 世界坐标投影的角色头顶温馨对白气泡（纯 GPU translate3d 驱动） */
+    #npc-speech-pill {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 14;
+      max-width: min(296px, 78vw);
+      padding: 8px 13px 9px;
+      border-radius: 14px;
+      background: rgba(10, 22, 48, 0.92);
+      border: 1.2px solid rgba(255, 216, 126, 0.78);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      color: #fff8e8;
+      pointer-events: none;
+      opacity: 0;
+      will-change: transform, opacity;
+      transition: opacity 0.22s ease;
+    }
+    #npc-speech-pill.visible {
+      opacity: 1;
+    }
+    #npc-speech-pill::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -6px;
+      width: 10px;
+      height: 10px;
+      background: rgba(10, 22, 48, 0.92);
+      border-right: 1.2px solid rgba(255, 216, 126, 0.78);
+      border-bottom: 1.2px solid rgba(255, 216, 126, 0.78);
+      transform: translateX(-50%) rotate(45deg);
+    }
+    #npc-speech-speaker {
+      font-size: 11px;
+      font-weight: 800;
+      color: #ffd875;
+      margin-bottom: 2px;
+    }
+    #npc-speech-text {
+      font-size: 12px;
+      line-height: 1.42;
+      color: #f8f5ee;
+    }
+
+    /* v36.4 六大沉浸式特写交互工坊操作台 (#cozy-stage-dock) —— 仅在进入特写互动时优雅浮现，平时 100% 零遮挡！ */
+    body.cozy-stage-open .camera-dock,
+    body.cozy-stage-open #ride-prompt,
+    body.cozy-stage-open #mobile-touch-controls {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    #cozy-stage-dock {
+      position: fixed;
+      left: 50%;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%) translateY(20px);
+      width: min(560px, calc(100vw - 24px));
+      z-index: 22;
+      padding: 9px 14px 10px;
+      border-radius: 16px;
+      background: linear-gradient(160deg, rgba(8, 19, 44, 0.92) 0%, rgba(14, 26, 54, 0.90) 100%);
+      border: 1.2px solid rgba(255, 216, 128, 0.65);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      color: #fff9ec;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.2s ease;
+    }
+    body.cozy-stage-open #cozy-stage-dock {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    .cozy-stage-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 7px;
+    }
+    .cozy-stage-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .cozy-stage-tag {
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #ffe38f;
+      background: rgba(245, 184, 58, 0.2);
+      border: 1px solid rgba(255, 214, 118, 0.5);
+      white-space: nowrap;
+    }
+    #cozy-stage-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #fff6dc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #cozy-stage-close {
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #e6f4ff;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(176, 224, 255, 0.38);
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    #cozy-stage-close:hover {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: #ffe699;
+    }
+    #cozy-stage-sub {
+      font-size: 12px;
+      line-height: 1.42;
+      color: rgba(232, 243, 255, 0.88);
+      margin-bottom: 9px;
+    }
+    /* 动态火候槽 / 亲密度槽 / 仪式进度条 */
+    .cozy-meter-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .cozy-meter-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #ffe39c;
+      white-space: nowrap;
+    }
+    .cozy-meter-track {
+      position: relative;
+      flex: 1;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(5, 12, 28, 0.85);
+      border: 1px solid rgba(255, 218, 136, 0.35);
+      overflow: hidden;
+    }
+    .cozy-meter-sweet {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 62%;
+      width: 26%;
+      background: rgba(255, 214, 92, 0.26);
+      border-left: 1.5px dashed rgba(255, 232, 152, 0.85);
+      border-right: 1.5px dashed rgba(255, 232, 152, 0.85);
+      pointer-events: none;
+    }
+    .cozy-meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #5ef5df 0%, #ffd266 68%, #ff7c5c 100%);
+      transition: width 0.08s linear;
+    }
+    .cozy-meter-val {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #fff2c6;
+      min-width: 68px;
+      text-align: right;
+    }
+    .cozy-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+    .cozy-act-btn {
+      padding: 7px 13px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff9ea;
+      background: linear-gradient(145deg, rgba(32, 62, 112, 0.78), rgba(18, 38, 76, 0.88));
+      border: 1px solid rgba(255, 218, 138, 0.48);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+      transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .cozy-act-btn:hover {
+      transform: translateY(-1.5px);
+      border-color: #ffe89e;
+      background: linear-gradient(145deg, rgba(52, 92, 156, 0.88), rgba(26, 54, 102, 0.92));
+    }
+    .cozy-act-btn:active,
+    .cozy-act-btn.holding {
+      transform: scale(0.97);
+      border-color: #5ef5df;
+    }
+    .cozy-act-btn.primary {
+      background: linear-gradient(135deg, rgba(202, 112, 28, 0.86), rgba(176, 42, 58, 0.86));
+      border-color: rgba(255, 228, 148, 0.86);
+    }
+    .cozy-act-btn.piano-key {
+      flex: 1 1 58px;
+      min-width: 56px;
+      padding: 8px 6px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(24, 72, 112, 0.85), rgba(12, 36, 68, 0.92));
+      border-color: rgba(112, 248, 232, 0.56);
+    }
+    .cozy-act-btn.piano-key.cue {
+      border-color: #ffd866;
+      background: linear-gradient(180deg, rgba(214, 148, 32, 0.86), rgba(124, 76, 18, 0.92));
+      box-shadow: 0 0 16px rgba(255, 212, 96, 0.62);
+    }
+    .cozy-postcard-row {
+      display: flex;
+      gap: 7px;
+      width: 100%;
+      margin-bottom: 7px;
+    }
+    #cozy-wish-input {
+      flex: 1;
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 216, 132, 0.55);
+      background: rgba(6, 14, 32, 0.88);
+      color: #fff7e2;
+      font-size: 12.5px;
+      outline: none;
+    }
+    #cozy-wish-input:focus {
+      border-color: #5ef5df;
+    }
+
+    /* 顶部自适应导航栏 */
+    .top-hud-bar {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top, 0px));
+      left: max(16px, env(safe-area-inset-left, 0px));
+      right: max(16px, env(safe-area-inset-right, 0px));
+      z-index: 12;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .hud-brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .avatar-badge-btn {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 2px solid var(--accent-gold);
+      padding: 2px;
+      background: rgba(8, 20, 44, 0.85);
+      box-shadow: 0 0 18px rgba(245, 206, 116, 0.36);
+      pointer-events: none;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .avatar-badge-btn canvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      display: block;
+    }
+
+    .hud-header {
+      pointer-events: none;
+    }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 4px;
+    }
+
+    .badge-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      letter-spacing: 0.8px;
+      background: rgba(46, 245, 216, 0.16);
+      border: 1px solid rgba(46, 245, 216, 0.40);
+      color: var(--accent-cyan);
+    }
+
+    .quest-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(18, 34, 68, 0.90);
+      border: 1px solid rgba(255, 212, 102, 0.68);
+      color: #ffe89e;
+    }
+
+    .combo-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: linear-gradient(135deg, rgba(236, 72, 153, 0.92), rgba(245, 158, 11, 0.92));
+      border: 1px solid #fff0a8;
+      color: #ffffff;
+      opacity: 0;
+      transform: scale(0.85);
+      will-change: transform, opacity;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+
+    .combo-pill.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .glass-btn.play-btn {
+      background: linear-gradient(135deg, rgba(20, 74, 118, 0.90), rgba(26, 118, 128, 0.88));
+      border-color: rgba(125, 232, 255, 0.72);
+      font-weight: 600;
+    }
+
+    .glass-btn.play-btn.active {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.92), rgba(45, 212, 191, 0.90));
+      border-color: #ffffff;
+      color: #ffffff;
+    }
+
+    .glass-btn.sled-btn {
+      background: linear-gradient(135deg, rgba(128, 34, 52, 0.90), rgba(142, 96, 24, 0.88));
+      border-color: rgba(255, 206, 108, 0.72);
+      font-weight: 600;
+    }
+
+    .glass-btn.sled-btn.active {
+      background: linear-gradient(135deg, rgba(220, 38, 68, 0.92), rgba(234, 168, 36, 0.90));
+      border-color: #ffe896;
+      color: #ffffff;
+    }
+
+    .hud-header h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      line-height: 1.2;
+      background: linear-gradient(120deg, #ffffff 15%, #88ffea 55%, #ffd97d 95%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hud-header p {
+      margin-top: 3px;
+      font-size: 11.5px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: min(520px, 46vw);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+    }
+
+    .top-actions {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 5px;
+      max-width: min(850px, calc(100vw - 380px));
+    }
+
+    #btn-mobile-more {
+      display: none;
+    }
+
+    @media (max-width: 1340px) {
+      .top-hud-bar {
+        flex-wrap: nowrap;
+      }
+      .top-actions {
+        max-width: calc(100vw - 340px);
+        justify-content: flex-end;
+      }
+      #btn-mobile-more {
+        display: inline-flex;
+      }
+      .top-actions .mob-extra {
+        display: none;
+      }
+      body.mobile-actions-expanded .top-actions .mob-extra {
+        display: inline-flex;
+      }
+    }
+
+    .glass-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: linear-gradient(155deg, rgba(16, 26, 52, 0.88), rgba(9, 15, 32, 0.92));
+      border: 1px solid rgba(246, 216, 148, 0.34);
+      color: var(--text-main);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      will-change: transform;
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 244, 214, 0.12);
+    }
+
+    .glass-btn:hover {
+      background: rgba(24, 36, 66, 0.82);
+      border-color: rgba(248, 220, 148, 0.72);
+      transform: translateY(-1px);
+    }
+
+    .glass-btn.active {
+      background: linear-gradient(135deg, rgba(182, 128, 38, 0.85), rgba(32, 118, 112, 0.82));
+      border-color: #ffe294;
+      color: #fffdf6;
+    }
+
+    .glass-btn.bubble-btn {
+      background: linear-gradient(135deg, rgba(16, 62, 92, 0.90), rgba(88, 36, 98, 0.88));
+      border-color: rgba(114, 242, 255, 0.65);
+      font-weight: 600;
+    }
+
+    .glass-btn.bubble-btn.active {
+      background: linear-gradient(135deg, rgba(28, 168, 196, 0.90), rgba(214, 68, 168, 0.86));
+      border-color: #a8f8ff;
+      color: #ffffff;
+    }
+
+    .glass-btn.fpv-btn.active {
+      background: linear-gradient(135deg, rgba(32, 148, 138, 0.92), rgba(76, 82, 198, 0.90));
+      border-color: #6efce8;
+      color: #ffffff;
+    }
+
+    .glass-btn.firework-btn {
+      background: linear-gradient(135deg, rgba(148, 36, 74, 0.88), rgba(152, 112, 32, 0.86));
+      border-color: rgba(255, 190, 108, 0.78);
+      font-weight: 600;
+    }
+
+    .glass-btn.firework-btn.active {
+      background: linear-gradient(135deg, rgba(218, 56, 108, 0.92), rgba(212, 152, 42, 0.90));
+      border-color: #ffd86b;
+      color: #ffffff;
+    }
+
+    .glass-btn.snow-on {
+      background: linear-gradient(135deg, rgba(24, 96, 138, 0.88), rgba(22, 118, 108, 0.86));
+      border-color: #7dd3fc;
+      color: #e0f7ff;
+    }
+
+    /* 右侧可折叠极光调色台 */
+    .control-panel {
+      position: fixed;
+      top: 76px;
+      right: 22px;
+      width: 272px;
+      z-index: 11;
+      padding: 15px 17px;
+      border-radius: 18px;
+      background: rgba(8, 18, 42, 0.92);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52);
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      will-change: transform, opacity;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .control-panel.collapsed {
+      opacity: 0;
+      transform: translateX(20px);
+      pointer-events: none;
+    }
+
+    .panel-section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--accent-cyan);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .theme-pills, .snow-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .pill-item {
+      padding: 6px 4px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-dim);
+      font-size: 11.5px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .pill-item.active {
+      background: rgba(46, 245, 216, 0.22);
+      border-color: var(--accent-cyan);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .slider-label span:last-child {
+      color: var(--accent-gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.15);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      box-shadow: 0 0 10px var(--accent-cyan);
+      cursor: pointer;
+    }
+
+    .hint-box {
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: rgba(215, 232, 255, 0.76);
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    /* 照片变身 3D 卡通角色定制弹窗 */
+    .avatar-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(2, 6, 23, 0.62);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+
+    .avatar-modal-backdrop.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .avatar-modal {
+      width: 390px;
+      max-width: calc(100vw - 28px);
+      padding: 22px;
+      border-radius: 22px;
+      background: rgba(9, 19, 42, 0.94);
+      border: 1px solid rgba(46, 245, 216, 0.42);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.68);
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-head h2 {
+      font-size: 17px;
+      background: linear-gradient(90deg, #86ffec, #ffd778);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .close-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    .avatar-preview-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    #modal-avatar-canvas {
+      width: 84px;
+      height: 84px;
+      border-radius: 16px;
+      border: 2px solid var(--accent-cyan);
+      flex-shrink: 0;
+    }
+
+    .upload-zone {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .upload-btn-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(46, 245, 216, 0.30), rgba(56, 189, 248, 0.30));
+      border: 1px solid var(--accent-cyan);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .color-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .color-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11.5px;
+      color: var(--text-dim);
+    }
+
+    .color-item input[type="color"] {
+      width: 100%;
+      height: 30px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 8px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      padding-top: 4px;
+    }
+
+    /* 底部游乐园乘骑与视角导航坞 */
+    .camera-dock {
+      position: fixed;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      pointer-events: auto;
+      touch-action: manipulation;
+      display: flex;
+      gap: 5px;
+      padding: 6px;
+      border-radius: 999px;
+      background: rgba(8, 18, 42, 0.90);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      max-width: calc(100vw - 16px);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .camera-dock::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cam-btn {
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-dim);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: color 0.16s ease, border-color 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .cam-btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .cam-btn.active {
+      background: linear-gradient(135deg, rgba(28, 152, 138, 0.88), rgba(92, 62, 186, 0.86));
+      border-color: rgba(46, 245, 216, 0.78);
+      color: #ffffff;
+    }
+
+    #toast-wish {
+      position: fixed;
+      bottom: 132px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      z-index: 25;
+      padding: 9px 20px;
+      border-radius: 999px;
+      background: rgba(10, 22, 48, 0.94);
+      border: 1px solid var(--accent-gold);
+      color: #fff4cf;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52);
+      opacity: 0;
+      pointer-events: none;
+      max-width: calc(100vw - 32px);
+      white-space: normal;
+      text-align: center;
+      line-height: 1.4;
+      will-change: transform, opacity;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    #toast-wish.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 960px) {
+      #cursor-mode-pill { display: none; }
+      .hud-header p, .badge-tag { display: none; }
+      .hud-header h1 { font-size: 18px; }
+    }
+
+    /* ============== v17.0 圣诞树拍立得挂片、星系散开、星光粒子写字祝福、3D照片吉祥物工坊与AI手势控制样式 ============== */
+    .glass-btn.tree-photo-btn {
+      border-color: rgba(255, 214, 107, 0.55);
+      background: linear-gradient(135deg, rgba(168, 92, 24, 0.42), rgba(22, 34, 62, 0.85));
+    }
+    .glass-btn.tree-scatter-btn {
+      border-color: rgba(142, 246, 232, 0.55);
+      background: linear-gradient(135deg, rgba(22, 128, 148, 0.45), rgba(38, 28, 88, 0.85));
+    }
+    .glass-btn.tree-scatter-btn.active {
+      background: linear-gradient(135deg, rgba(46, 215, 198, 0.88), rgba(132, 78, 232, 0.88));
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(78, 242, 224, 0.45);
+    }
+    .glass-btn.mascot-btn {
+      border-color: rgba(255, 138, 168, 0.55);
+      background: linear-gradient(135deg, rgba(178, 38, 72, 0.46), rgba(28, 26, 58, 0.85));
+    }
+    .glass-btn.blessing-btn {
+      border-color: rgba(255, 168, 228, 0.52);
+      background: linear-gradient(135deg, rgba(148, 42, 122, 0.45), rgba(24, 24, 56, 0.85));
+    }
+    .mini-count-pill {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 214, 107, 0.25);
+      color: #ffe8a3;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* 通用模态遮罩 */
+    .tm-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 48;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 10, 24, 0.76);
+      backdrop-filter: blur(10px);
+      padding: 16px;
+    }
+    .tm-modal.show { display: flex; }
+
+    .tm-card {
+      width: min(520px, 94vw);
+      max-height: 88vh;
+      overflow-y: auto;
+      background: linear-gradient(160deg, rgba(14, 26, 52, 0.96), rgba(10, 18, 38, 0.98));
+      border: 1px solid rgba(255, 214, 107, 0.38);
+      border-radius: 20px;
+      padding: 20px 22px;
+      color: #f4f7ff;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+    }
+    .tm-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .tm-card-head h3 {
+      margin: 0;
+      font-size: 17px;
+      color: #ffe6a3;
+    }
+
+    /* 拍立得放大查看器 (#photo-lightbox) */
+    #photo-lightbox { z-index: 52; }
+    .polaroid-frame {
+      position: relative;
+      background: linear-gradient(180deg, #fcfaf4, #ece1cd);
+      padding: 16px 16px 52px;
+      border-radius: 8px;
+      box-shadow: 0 24px 68px rgba(0, 0, 0, 0.72);
+      max-width: min(440px, 86vw);
+      text-align: center;
+    }
+    .polaroid-frame img {
+      display: block;
+      width: min(390px, 78vw);
+      height: min(390px, 58vh);
+      object-fit: cover;
+      border-radius: 3px;
+      background: #1a2234;
+    }
+    .polaroid-caption {
+      margin-top: 12px;
+      color: #4a3723;
+      font-size: 16px;
+      font-weight: 700;
+      font-family: "Kaiti SC", "STKaiti", "KaiTi", "Microsoft YaHei", serif;
+    }
+    .polaroid-bar {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .lb-nav-btn {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(12, 24, 48, 0.78);
+      color: #fff;
+      font-size: 24px;
+      cursor: pointer;
+    }
+    #lb-prev { left: max(16px, calc(50vw - 290px)); }
+    #lb-next { right: max(16px, calc(50vw - 290px)); }
+    #lb-close {
+      position: absolute;
+      top: -14px;
+      right: -14px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 214, 107, 0.6);
+      background: #132242;
+      color: #fff;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    /* 星光粒子写字祝福层 (#blessing-overlay) */
+    #blessing-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 44;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    #blessing-overlay.show { opacity: 1; }
+    #blessing-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .blessing-actions {
+      position: fixed;
+      top: 495px;
+      left: 52px;
+      z-index: 46;
+      display: none;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .blessing-actions .tm-sec-btn {
+      background: rgba(8, 18, 42, 0.90);
+      border-color: rgba(255, 214, 107, 0.65);
+      color: #ffe8a3;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
+    }
+    #blessing-overlay.show .blessing-actions { display: flex; }
+    /* 开场动画结束纯净看照片阶段：自动浮现星光祝福语，且不显示任何编辑/关闭杂项按钮，保持全屏仅「✨ 展开场景」单按钮！ */
+    #blessing-overlay.stage-greeting .blessing-actions,
+    body.genesis-intro-playing #blessing-overlay .blessing-actions {
+      display: none !important;
+      pointer-events: none !important;
+    }
+    body.modal-or-cover-open #blessing-overlay.stage-greeting {
+      opacity: 0 !important;
+    }
+
+    /* 管理面板网格 */
+    .tm-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tm-tab-btn {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #dbe6ff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tm-tab-btn.active {
+      background: linear-gradient(135deg, rgba(212, 152, 42, 0.45), rgba(46, 168, 156, 0.45));
+      border-color: rgba(255, 214, 107, 0.72);
+      color: #fff8dc;
+    }
+    .tm-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+      gap: 10px;
+      max-height: 46vh;
+      overflow-y: auto;
+      padding: 4px 2px;
+    }
+    .tm-grid[hidden] { display: none !important; }
+    .tm-grid-item {
+      position: relative;
+      aspect-ratio: 1;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: #0d172e;
+      cursor: pointer;
+    }
+    .tm-grid-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .tm-grid-tag {
+      position: absolute;
+      left: 4px;
+      bottom: 4px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(8, 14, 28, 0.78);
+      color: #ffe299;
+      font-size: 10px;
+    }
+    .tm-grid-del {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(190, 24, 38, 0.9);
+      color: #fff;
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .tm-grid-add {
+      aspect-ratio: 1;
+      border-radius: 10px;
+      border: 1.5px dashed rgba(255, 214, 107, 0.55);
+      background: rgba(255, 214, 107, 0.07);
+      color: #ffe6a3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      font-size: 22px;
+    }
+    .tm-grid-add small { font-size: 11px; }
+
+    /* 虚线小人对齐工坊 (#mascot-align-modal) */
+    #al-stage {
+      position: relative;
+      margin: 0 auto 12px;
+      background: #ffffff;
+      border-radius: 14px;
+      overflow: hidden;
+      touch-action: none;
+      cursor: move;
+      border: 2px solid rgba(240, 190, 82, 0.68);
+      user-select: none;
+    }
+    #al-img {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform-origin: center center;
+      pointer-events: none;
+      max-width: none;
+    }
+    #al-fill, #al-tpl {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .tm-form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: #c9d8f4;
+    }
+    .tm-form-field input, .tm-form-field textarea {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(6, 12, 26, 0.78);
+      color: #fff;
+      font-family: inherit;
+      font-size: 13px;
+    }
+    .tm-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .tm-primary-btn {
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 220, 120, 0.8);
+      background: linear-gradient(135deg, #d89628, #c4304b);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tm-sec-btn {
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.08);
+      color: #eef4ff;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .tm-sec-btn.active {
+      border-color: #ffd66b;
+      background: rgba(255, 214, 107, 0.24);
+      color: #ffe8a3;
+    }
+
+    /* 零悬浮框隔空手势：不显示任何摄像头预览框或底部悬浮框，仅保留 2px 肉眼全透明解码源供 iOS/Android/PC 帧推理 */
+    #gesture-video {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 2px;
+      height: 2px;
+      opacity: 0.002;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .glass-btn.gesture-active-btn.active {
+      background: linear-gradient(135deg, rgba(24, 152, 128, 0.94), rgba(188, 126, 32, 0.92));
+      border-color: #88ffea;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(78, 245, 216, 0.45);
+    }
+    .gesture-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #58ffcf;
+      box-shadow: 0 0 8px #58ffcf;
+      display: none;
+      flex-shrink: 0;
+    }
+    .glass-btn.gesture-active-btn.active .gesture-live-dot {
+      display: inline-block;
+    }
+    #gesture-cursor {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 24px;
+      height: 24px;
+      margin-left: -12px;
+      margin-top: -12px;
+      border-radius: 50%;
+      border: 2px solid #ffe28a;
+      background: radial-gradient(circle, rgba(255,245,200,0.85) 0%, rgba(255,190,80,0.15) 70%);
+      box-shadow: 0 0 16px rgba(255, 215, 110, 0.9);
+      pointer-events: none;
+      will-change: transform;
+      z-index: 55;
+      display: none;
+    }
+    #gesture-cursor.show { display: block; }
+    #gesture-cursor.hot {
+      border-color: #64f5e8;
+      box-shadow: 0 0 22px rgba(100, 245, 232, 0.95);
+    }
+    #gesture-box {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 100px;
+      height: 100px;
+      transform-origin: 0 0;
+      will-change: transform;
+      border: 2px dashed rgba(255, 224, 130, 0.92);
+      border-radius: 8px;
+      box-shadow: 0 0 18px rgba(255, 210, 100, 0.45);
+      pointer-events: none;
+      z-index: 54;
+      display: none;
+    }
+    #gesture-box.show { display: block; }
+
+    /* ============== v19.0 网页分享贺卡封面、分享工作台与手机端全触控响应式适配 ============== */
+    .glass-btn.share-card-btn {
+      background: linear-gradient(135deg, rgba(208, 134, 24, 0.94), rgba(188, 32, 68, 0.92));
+      border-color: rgba(255, 228, 138, 0.88);
+      color: #fffef6;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(218, 128, 36, 0.42);
+    }
+    .glass-btn.share-card-btn:hover {
+      border-color: #ffffff;
+      box-shadow: 0 8px 24px rgba(255, 186, 72, 0.58);
+    }
+
+    /* 好友分享浏览模式（纯净无后台杂项，专注赏景、拆礼盒看祝福与游乐园畅玩） */
+    body.share-viewer-mode .creator-only {
+      display: none !important;
+    }
+
+    /* 立体烫金圣诞贺卡拆封封面 (#share-cover-overlay) */
+    #share-cover-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 88;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 38%, rgba(22, 42, 86, 0.72) 0%, rgba(4, 9, 24, 0.88) 78%);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: opacity 0.72s ease, transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+      touch-action: none;
+    }
+    #share-cover-overlay.hidden {
+      display: none !important;
+    }
+    #share-cover-overlay.opening {
+      opacity: 0;
+      transform: scale(1.12);
+      pointer-events: none;
+    }
+    .share-3d-card {
+      position: relative;
+      width: min(370px, 88vw);
+      padding: 28px 24px 26px;
+      border-radius: 22px;
+      background: linear-gradient(155deg, #7e1122 0%, #4b0915 55%, #2a0610 100%);
+      border: 2px solid rgba(246, 214, 128, 0.76);
+      box-shadow:
+        0 28px 72px rgba(0, 0, 0, 0.75),
+        inset 0 0 0 5px rgba(246, 214, 128, 0.16),
+        0 0 42px rgba(255, 198, 92, 0.22);
+      text-align: center;
+      cursor: pointer;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+    .share-card-arch-window {
+      width: 152px;
+      height: 152px;
+      margin: 0 auto 16px;
+      border-radius: 76px 76px 18px 18px;
+      border: 2px solid rgba(255, 224, 142, 0.82);
+      background:
+        radial-gradient(circle at 50% 28%, rgba(74, 248, 220, 0.38), rgba(16, 36, 78, 0.82) 64%, rgba(8, 16, 38, 0.96) 100%);
+      box-shadow: inset 0 0 26px rgba(74, 248, 220, 0.32), 0 8px 24px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+    .share-card-arch-window .arch-tree {
+      font-size: 56px;
+      line-height: 1;
+      filter: drop-shadow(0 0 16px rgba(255, 216, 108, 0.75));
+      animation: treeFloat 2.8s ease-in-out infinite;
+    }
+    @keyframes treeFloat {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-4px) scale(1.04); }
+    }
+    .share-card-title {
+      font-family: "Brush Script MT", "Segoe Script", "Snell Roundhand", Georgia, cursive;
+      font-size: clamp(28px, 7.5vw, 36px);
+      font-style: italic;
+      font-weight: 700;
+      background: linear-gradient(120deg, #fff6cf 10%, #f5c964 52%, #fff3bd 90%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .share-card-to {
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff6df;
+      letter-spacing: 1.2px;
+      margin-bottom: 6px;
+    }
+    .share-card-meta {
+      font-size: 12.5px;
+      color: rgba(248, 228, 184, 0.82);
+      letter-spacing: 1px;
+      margin-bottom: 20px;
+    }
+    .cover-open-seal-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 11px 24px;
+      border-radius: 999px;
+      border: 1px solid #fff0b3;
+      background: linear-gradient(135deg, #e5a93b, #c93b4b);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      box-shadow: 0 8px 26px rgba(229, 169, 59, 0.48);
+      cursor: pointer;
+      animation: pulseSeal 2.2s ease-in-out infinite;
+    }
+    @keyframes pulseSeal {
+      0%, 100% { transform: scale(1); box-shadow: 0 8px 24px rgba(229, 169, 59, 0.42); }
+      50% { transform: scale(1.04); box-shadow: 0 10px 32px rgba(255, 208, 96, 0.72); }
+    }
+    #cover-exit-preview {
+      margin-top: 16px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(8, 18, 40, 0.78);
+      color: #e2edff;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* 分享工作台二维码与提示卡片 */
+    .sc-qr-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(94, 245, 224, 0.28);
+      margin-top: 10px;
+    }
+    #sc-qr-canvas {
+      width: 116px;
+      height: 116px;
+      border-radius: 10px;
+      background: #fff;
+      padding: 4px;
+      flex-shrink: 0;
+    }
+    .sc-status-banner {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(22, 108, 96, 0.28);
+      border: 1px solid rgba(74, 245, 216, 0.5);
+      color: #dcfff8;
+      font-size: 12px;
+      line-height: 1.55;
+      word-break: break-all;
+    }
+    .sc-warn-banner {
+      display: none;
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(180, 82, 24, 0.32);
+      border: 1px solid rgba(255, 186, 92, 0.65);
+      color: #ffe6be;
+      font-size: 11.5px;
+      line-height: 1.45;
+    }
+
+    /* ============== 手机端双拇指虚拟摇杆与动作键组 (#mobile-touch-controls) ============== */
+    #mobile-touch-controls {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: none;
+    }
+    body.touch-device-active #mobile-touch-controls {
+      display: block;
+    }
+    body.modal-or-cover-open #mobile-touch-controls {
+      display: none !important;
+    }
+    #touch-joystick {
+      position: fixed;
+      left: max(18px, calc(14px + env(safe-area-inset-left, 0px)));
+      bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+      width: 104px;
+      height: 104px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(14, 32, 68, 0.42) 0%, rgba(8, 18, 42, 0.68) 100%);
+      border: 1.5px solid rgba(94, 245, 224, 0.42);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+      pointer-events: auto;
+      touch-action: none;
+    }
+    body.riding-attraction #touch-joystick {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #touch-joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 44px;
+      height: 44px;
+      margin-left: -22px;
+      margin-top: -22px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #98fff0, #1fb8a8 70%, #126872 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 16px rgba(46, 245, 216, 0.65);
+      pointer-events: none;
+      transition: transform 0.05s linear;
+    }
+    #touch-action-pad {
+      position: fixed;
+      right: max(16px, calc(12px + env(safe-area-inset-right, 0px)));
+      bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 9px;
+      pointer-events: auto;
+    }
+    .touch-act-btn {
+      min-width: 68px;
+      height: 40px;
+      padding: 0 13px;
+      border-radius: 999px;
+      background: rgba(8, 20, 46, 0.82);
+      border: 1.5px solid rgba(120, 242, 232, 0.55);
+      color: #f4fbff;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    .touch-act-btn:active {
+      transform: scale(0.93);
+      background: rgba(28, 138, 128, 0.90);
+    }
+    .touch-act-btn.primary-jump {
+      height: 46px;
+      min-width: 76px;
+      background: linear-gradient(135deg, rgba(24, 136, 128, 0.88), rgba(56, 86, 196, 0.88));
+      border-color: rgba(255, 222, 128, 0.80);
+    }
+    body.riding-attraction #touch-btn-snowball,
+    body.riding-attraction #touch-btn-sled {
+      display: none;
+    }
+
+    /* ============== 手机横屏专属精简影院布局（同时覆盖自动 90° 横屏与物理原生横屏！） ============== */
+    body.mobile-landscape-hud .top-hud-bar,
+    html.force-mobile-landscape .top-hud-bar {
+      top: 6px;
+      left: 12px;
+      right: 12px;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: nowrap;
+    }
+    body.mobile-landscape-hud .avatar-badge-btn,
+    html.force-mobile-landscape .avatar-badge-btn {
+      width: 36px;
+      height: 36px;
+    }
+    body.mobile-landscape-hud .hud-header p,
+    body.mobile-landscape-hud .badge-tag,
+    html.force-mobile-landscape .hud-header p,
+    html.force-mobile-landscape .badge-tag {
+      display: none;
+    }
+    body.mobile-landscape-hud .hud-header h1,
+    html.force-mobile-landscape .hud-header h1 {
+      font-size: 14.5px;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+    body.mobile-landscape-hud .quest-pill,
+    html.force-mobile-landscape .quest-pill {
+      font-size: 10px;
+      padding: 1px 7px;
+    }
+    body.mobile-landscape-hud .top-actions,
+    html.force-mobile-landscape .top-actions {
+      max-width: none;
+      width: auto;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    body.mobile-landscape-hud .glass-btn,
+    html.force-mobile-landscape .glass-btn {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+    body.mobile-landscape-hud #btn-mobile-more,
+    html.force-mobile-landscape #btn-mobile-more {
+      display: inline-flex;
+    }
+    body.mobile-landscape-hud .top-actions .mob-extra,
+    html.force-mobile-landscape .top-actions .mob-extra {
+      display: none;
+    }
+    body.mobile-landscape-hud.mobile-actions-expanded .top-actions .mob-extra,
+    html.force-mobile-landscape body.mobile-actions-expanded .top-actions .mob-extra {
+      display: inline-flex;
+    }
+    body.mobile-landscape-hud .camera-dock,
+    html.force-mobile-landscape .camera-dock {
+      bottom: 6px;
+      padding: 4px 6px;
+      max-width: calc(100% - 20px);
+    }
+    body.mobile-landscape-hud .cam-btn,
+    html.force-mobile-landscape .cam-btn {
+      padding: 5px 10px;
+      font-size: 11px;
+    }
+    body.mobile-landscape-hud #touch-joystick,
+    html.force-mobile-landscape #touch-joystick {
+      left: 16px;
+      bottom: 48px;
+      width: 88px;
+      height: 88px;
+    }
+    body.mobile-landscape-hud #touch-joystick-knob,
+    html.force-mobile-landscape #touch-joystick-knob {
+      width: 38px;
+      height: 38px;
+      margin-left: -19px;
+      margin-top: -19px;
+    }
+    body.mobile-landscape-hud #touch-action-pad,
+    html.force-mobile-landscape #touch-action-pad {
+      right: 16px;
+      bottom: 50px;
+      flex-direction: row;
+      align-items: center;
+      gap: 7px;
+    }
+    body.mobile-landscape-hud .touch-act-btn,
+    html.force-mobile-landscape .touch-act-btn {
+      height: 36px;
+      min-width: 62px;
+      padding: 0 10px;
+      font-size: 11.5px;
+    }
+    body.mobile-landscape-hud .touch-act-btn.primary-jump,
+    html.force-mobile-landscape .touch-act-btn.primary-jump {
+      height: 40px;
+      min-width: 68px;
+    }
+    body.mobile-landscape-hud #ride-prompt,
+    html.force-mobile-landscape #ride-prompt {
+      bottom: 48px;
+      font-size: 11.5px;
+      padding: 5px 13px;
+      max-width: calc(100% - 290px);
+    }
+    body.mobile-landscape-hud #toast-wish,
+    html.force-mobile-landscape #toast-wish {
+      bottom: auto;
+      top: 52px;
+      font-size: 11.5px;
+      padding: 6px 14px;
+      max-width: 78%;
+    }
+    /* 横屏状态下 3D 烫金贺卡拆封封面与弹窗自适应紧凑排版（绝不纵向溢出！） */
+    body.mobile-landscape-hud .share-3d-card,
+    html.force-mobile-landscape .share-3d-card {
+      width: min(430px, 78%);
+      padding: 14px 20px 14px;
+      border-radius: 18px;
+    }
+    body.mobile-landscape-hud .share-card-arch-window,
+    html.force-mobile-landscape .share-card-arch-window {
+      width: 64px;
+      height: 70px;
+      margin-bottom: 6px;
+    }
+    body.mobile-landscape-hud .share-card-arch-window .arch-tree,
+    html.force-mobile-landscape .share-card-arch-window .arch-tree {
+      font-size: 32px;
+    }
+    body.mobile-landscape-hud .share-card-title,
+    html.force-mobile-landscape .share-card-title {
+      font-size: 23px;
+      margin-bottom: 3px;
+    }
+    body.mobile-landscape-hud .share-card-to,
+    html.force-mobile-landscape .share-card-to {
+      font-size: 14px;
+      margin-bottom: 5px;
+    }
+    body.mobile-landscape-hud .share-card-meta,
+    html.force-mobile-landscape .share-card-meta {
+      margin-bottom: 10px;
+    }
+    body.mobile-landscape-hud .cover-open-seal-btn,
+    html.force-mobile-landscape .cover-open-seal-btn {
+      padding: 8px 18px;
+      font-size: 13px;
+    }
+    body.mobile-landscape-hud .tm-card,
+    html.force-mobile-landscape .tm-card,
+    body.mobile-landscape-hud .avatar-modal,
+    html.force-mobile-landscape .avatar-modal {
+      width: min(500px, 88%);
+      max-height: calc(100% - 20px);
+      padding: 14px 18px;
+    }
+    body.mobile-landscape-hud .polaroid-frame,
+    html.force-mobile-landscape .polaroid-frame {
+      padding: 10px 12px 34px;
+      max-width: 76%;
+    }
+    body.mobile-landscape-hud .polaroid-frame img,
+    html.force-mobile-landscape .polaroid-frame img {
+      width: auto;
+      max-width: 66vw;
+      height: min(210px, 54%);
+    }
+    body.mobile-landscape-hud #lb-prev,
+    html.force-mobile-landscape #lb-prev {
+      left: 18px;
+      top: 50%;
+      bottom: auto;
+      transform: translateY(-50%);
+    }
+    body.mobile-landscape-hud #lb-next,
+    html.force-mobile-landscape #lb-next {
+      right: 18px;
+      top: 50%;
+      bottom: auto;
+      transform: translateY(-50%);
+    }
+
+    @media (max-height: 540px) {
+      .top-hud-bar { top: 6px; left: 12px; right: 12px; gap: 6px; }
+      .avatar-badge-btn { width: 36px; height: 36px; }
+      .hud-header p, .badge-tag { display: none; }
+      .hud-header h1 { font-size: 14.5px; }
+      .glass-btn { padding: 4px 8px; font-size: 11px; }
+      #btn-mobile-more { display: inline-flex; }
+      .top-actions .mob-extra { display: none; }
+      body.mobile-actions-expanded .top-actions .mob-extra { display: inline-flex; }
+      .camera-dock { bottom: 6px; padding: 4px 6px; }
+      .cam-btn { padding: 5px 10px; font-size: 11px; }
+      .share-3d-card { width: min(430px, 78%); padding: 14px 20px; }
+      .share-card-arch-window { width: 64px; height: 70px; margin-bottom: 6px; }
+      .share-card-arch-window .arch-tree { font-size: 32px; }
+      .share-card-title { font-size: 23px; }
+      .tm-card { max-height: calc(100% - 20px); padding: 14px 18px; }
+      #story-journal-card { top: 48px; width: 252px; padding: 8px 11px; }
+      #story-ch-title { font-size: 12px; }
+      #story-ch-desc { font-size: 10.5px; margin-bottom: 6px; }
+      #story-mini-pill { top: 48px; }
+      #cozy-stage-dock { bottom: 6px; padding: 9px 12px 10px; width: min(580px, calc(100vw - 16px)); }
+      #cozy-stage-sub { font-size: 11px; margin-bottom: 6px; }
+      .cozy-act-btn { padding: 5px 10px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loading-screen">
+    <div class="loader-star"></div>
+    <div class="loader-title">AURORA WONDERLAND · 极光圣诞奇幻乐园</div>
+    <div class="loader-sub" id="loading-text">正在唤醒星核圣诞树...</div>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <div id="hover-tip">✨ 点击互动</div>
+  <div id="ride-prompt">🎢 按 <strong>E</strong> 乘坐游乐设施</div>
+
+  <!-- v36.4 角色头顶温馨对话气泡与《平安夜暖冬物语》可折叠童话绘本引导 -->
+  <div id="npc-speech-pill" aria-live="polite">
+    <div id="npc-speech-speaker">🎅 圣诞老人</div>
+    <div id="npc-speech-text">欢迎来到极光圣诞夜！</div>
+  </div>
+
+  <aside id="story-journal-card" aria-label="平安夜暖冬物语剧情引导">
+    <div class="story-card-top">
+      <span class="story-ch-badge" id="story-ch-badge">第一章 · 1/5</span>
+      <span class="story-star-pips" id="story-star-pips">★☆☆☆☆</span>
+      <button type="button" id="story-card-toggle" title="收起剧情卡片">收起 ▴</button>
+    </div>
+    <div id="story-ch-title">领航小鹿的暖心糖果</div>
+    <div id="story-ch-desc">圣诞老人的领航小驯鹿刚穿越风雪有些饿啦，走近广场左侧的小驯鹿或胡萝卜篮，按 [E] 喂它一颗魔法胡萝卜吧。</div>
+    <div class="story-card-actions">
+      <button type="button" class="story-act-pill" id="story-btn-guide">✨ 萤火指引</button>
+      <button type="button" class="story-act-pill sec" id="story-btn-go" style="display: none;">⚡ 星光前往</button>
+    </div>
+  </aside>
+  <button type="button" id="story-mini-pill" title="展开平安夜暖冬物语剧情卡">
+    <span id="story-mini-text">📖 暖冬物语 1/5</span>
+  </button>
+
+  <!-- v36.4 六大沉浸式特写交互工坊操作台（进入互动时丝滑升起，按 ESC / 移动 / 点击右上角随时返回自由漫游） -->
+  <section id="cozy-stage-dock" aria-label="温馨互动特写工坊">
+    <div class="cozy-stage-head">
+      <div class="cozy-stage-title-wrap">
+        <span class="cozy-stage-tag" id="cozy-stage-tag">暖冬互动坊</span>
+        <span id="cozy-stage-title">领航小鹿亲密茶点坊</span>
+      </div>
+      <button type="button" id="cozy-stage-close" title="返回自由漫游 (快捷键 ESC)">✕ 返回漫游 (ESC)</button>
+    </div>
+    <div id="cozy-stage-sub">直接在画面中小鹿身上移动鼠标/手指即可顺毛摸头，或挑选北极茶点投喂它！</div>
+    <div id="cozy-stage-body"></div>
+  </section>
+
+  <div class="top-hud-bar">
+    <div class="hud-brand-group">
+      <div class="avatar-badge-btn" id="btn-avatar-badge" aria-hidden="true">
+        <canvas id="hud-avatar-canvas" width="128" height="128"></canvas>
+      </div>
+      <header class="hud-header">
+        <div class="badge-row">
+          <div class="badge-tag">✦ 极光圣诞奇幻乐园</div>
+            <div class="quest-pill" title="跑近或用雪球击中全园12个发光星愿盲盒：满4个解锁彩虹步尘，满8个解锁二段跳，满12个鸣放皇家庆典礼花！">
+              🎁 星愿盲盒 <span id="hud-gift-score">0/12</span>
+            </div>
+            <div class="badge-tag" id="hud-fps-pill" title="实时渲染帧率">60 FPS</div>
+            <div class="combo-pill" id="hud-combo-badge">🔥 连击 ×2</div>
+        </div>
+        <h1>极光圣诞夜 · 奇幻游乐园</h1>
+        <p>1034m极光巨龙过山车 · 五大主题区(点拐杖糖牌闪现) · 走近设施/泡泡机按E互动 · Q扔雪球</p>
+      </header>
+    </div>
+
+    <div class="top-actions">
+      <button class="glass-btn tree-photo-btn" id="btn-tree-photos" title="上传照片挂到 22 米圣诞树拍立得相框上，或管理树上照片与 3D 吉祥物">
+        <span>🖼️</span> <span>树挂照片</span> <span class="mini-count-pill" id="tree-photo-count">10</span>
+      </button>
+      <button class="glass-btn tree-scatter-btn" id="btn-tree-scatter" title="将 22 米圣诞树化为三旋臂璀璨银河星系与 360° 悬浮拍立得记忆云（快捷键 T）">
+        ✨ 散开圣树
+      </button>
+      <button class="glass-btn blessing-btn" id="btn-tree-blessing" title="查看或修改祝福语文字，点亮树顶星光粒子书写（快捷键 M，也可点击树下礼盒触发）">
+        <span>💌</span> <span id="blessing-hud-label">修改祝福语</span>
+      </button>
+      <button class="glass-btn active" id="btn-music" title="播放/暂停圣诞颂歌水晶八音盒联奏（默认自动开启）">
+        <span>🎵</span> <span id="music-label">圣诞歌：开</span>
+      </button>
+      <button class="glass-btn" id="btn-mobile-more" title="展开或收起更多乐园互动玩法">
+        <span>☰</span> <span id="mobile-more-label">更多</span>
+      </button>
+      <button class="glass-btn mascot-btn mob-extra" id="btn-add-mascot" title="上传任意照片或头像，对齐虚线小人生成会跳刀马舞、可拎起抛落的 3D 充气吉祥物！">
+        <span>🧸</span> <span>加3D吉祥物</span>
+      </button>
+      <button class="glass-btn play-btn mob-extra" id="btn-snowball" title="投掷羊毛毡雪球打雪人、戳大泡泡、敲响金铃铛（快捷键 Q，开启后可左键点哪打哪！）">
+        <span>❄️</span> <span id="snowball-label">扔雪球 (Q)</span>
+      </button>
+      <button class="glass-btn firework-btn mob-extra" id="btn-fireworks" title="一键开启或关闭全园漫天烟花秀（快捷键 F）">
+        <span>🎆</span> <span id="fireworks-label">开启漫天烟花</span>
+      </button>
+      <button class="glass-btn active mob-extra" id="btn-lanterns" title="开启或关闭漫天浮空许愿孔明星灯（快捷键 L）">
+        <span>🏮</span> <span id="lanterns-label">许愿星灯：开启</span>
+      </button>
+      <button class="glass-btn snow-on mob-extra" id="btn-snow" title="一键开启或暂停六角大雪花">
+        <span id="snow-icon">❄️</span> <span id="snow-label">下雪：开启</span>
+      </button>
+      <button class="glass-btn mob-extra" id="btn-toggle-panel" title="显示/收起氛围调色台">
+        <span>🎛️</span>
+      </button>
+    </div>
+  </div>
+
+  <aside class="control-panel collapsed" id="control-panel">
+    <div>
+      <div class="panel-section-title">漫天六角大雪花</div>
+      <div class="snow-pills" id="snow-pills">
+        <button class="pill-item" data-snow="off">🌙 停雪</button>
+        <button class="pill-item active" data-snow="normal">❄️ 柔美飘雪</button>
+        <button class="pill-item" data-snow="blizzard">🌨️ 鹅毛瑞雪</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-section-title">北极光天幕色彩</div>
+      <div class="theme-pills" id="theme-pills">
+        <button class="pill-item active" data-theme="emerald">翡翠极光</button>
+        <button class="pill-item" data-theme="violet">星云紫韵</button>
+        <button class="pill-item" data-theme="golden">流金幻彩</button>
+      </div>
+    </div>
+
+    <div class="slider-row">
+      <div class="slider-label">
+        <span>驼鹿巡航速度</span>
+        <span id="val-speed">1.0x</span>
+      </div>
+      <input type="range" id="slider-speed" min="0" max="2.5" step="0.1" value="1.0" />
+    </div>
+
+    <div class="slider-row">
+      <div class="slider-label">
+        <span>电影辉光强度 (Bloom)</span>
+        <span id="val-bloom">0.38</span>
+      </div>
+      <input type="range" id="slider-bloom" min="0.10" max="1.10" step="0.02" value="0.38" />
+    </div>
+
+    <div class="hint-box">
+      🎢 <strong>1034m 极光巨龙号过山车：</strong>挑战 53.5m 摩天链条爬坡、77° 深渊俯冲、360° 垂直大回环倒挂、3.25 圈盘龙水晶螺旋与 52m 极光冰晶溶洞！<br/>
+      🗺️ <strong>五大主题区畅游：</strong>点击广场 5 座发光拐杖糖路牌一键闪现；走近巨型泡泡机或游乐设施按 <strong>E</strong> 开启互动；38m 镜面冰湖按 <strong>C</strong> 花滑旋转，摩天轮内按 <strong>R</strong> 放飞心愿灯！
+    </div>
+  </aside>
+
+  <!-- 底部游乐设施乘骑与镜头快捷切换栏 -->
+  <nav class="camera-dock" id="camera-dock">
+    <button class="cam-btn active" data-cam="player">🏃 自由漫游</button>
+    <button class="cam-btn" data-cam="santa">🎅 圣诞老人与雪人</button>
+    <button class="cam-btn" data-cam="ferris_front">🌟 赏奶龙摩天轮</button>
+    <button class="cam-btn" data-cam="ride-ferris">🎡 坐摩天轮</button>
+    <button class="cam-btn" data-cam="ride-coaster">🎢 极光巨龙过山车</button>
+    <button class="cam-btn" data-cam="ride-carousel">🎠 坐旋转木马</button>
+    <button class="cam-btn" data-cam="ride-train">🚂 坐小火车</button>
+    <button class="cam-btn" data-cam="tree">🎄 仰望璀璨圣树</button>
+    <button class="cam-btn" data-cam="chase">🦌 伴飞6驯鹿</button>
+  </nav>
+
+  <!-- 隐藏文件选择器：圣诞树挂拍立得照片 & 生成 3D 充气吉祥物 -->
+  <input type="file" id="tree-photo-input" accept="image/*" multiple style="display: none;" />
+  <input type="file" id="mascot-file-input" accept="image/*" style="display: none;" />
+
+  <!-- 1) 圣诞树拍立得照片高清查看器 -->
+  <div class="tm-modal" id="photo-lightbox">
+    <button class="lb-nav-btn" id="lb-prev" title="上一张">‹</button>
+    <div class="polaroid-frame">
+      <button id="lb-close" title="关闭">✕</button>
+      <img id="lb-img" alt="圣诞树拍立得照片" />
+      <div class="polaroid-caption" id="lb-caption">✦ 极光圣诞记忆 ✦</div>
+      <div class="polaroid-bar">
+        <span style="font-size: 12px; color: #6e5a44; font-weight: 600;" id="lb-count">1 / 10</span>
+        <button class="tm-primary-btn" id="lb-make-mascot" style="padding: 5px 12px; font-size: 12px;">🧸 用这张图做 3D 跳舞吉祥物</button>
+      </div>
+    </div>
+    <button class="lb-nav-btn" id="lb-next" title="下一张">›</button>
+  </div>
+
+  <!-- 2) 树顶北极星「火花粒子写字祝福」画布层 -->
+  <div id="blessing-overlay">
+    <canvas id="blessing-canvas"></canvas>
+    <div class="blessing-actions">
+      <button class="tm-sec-btn" id="blessing-edit-open">✍️ 修改祝福语</button>
+      <button class="tm-sec-btn" id="blessing-close">✕ 收起</button>
+    </div>
+  </div>
+
+    <!-- 3) 编辑星光祝福语弹窗（完全展开场景后随时可一键修改祝福语文字） -->
+    <div class="tm-modal" id="blessing-edit-modal">
+      <div class="tm-card">
+        <div class="tm-card-head">
+          <h3>✍️ 修改星光粒子祝福语</h3>
+          <button type="button" class="close-btn" id="ed-close-x" title="关闭">✕</button>
+        </div>
+        <form id="blessing-edit-form">
+          <div class="tm-form-field">
+            <label>主祝福语（开场动画后固定展示 Merry Christmas；展开场景后展示此句）</label>
+            <input type="text" id="ed-title" maxlength="32" placeholder="Merry Christmas" />
+          </div>
+          <div class="tm-form-field">
+            <label>补充寄语（选填，支持多行；留空则呈现纯净单句大字星光祝福）</label>
+            <textarea id="ed-msg" rows="3" maxlength="160" placeholder="选填：写下更多想让极光星尘书写的暖心话语..."></textarea>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+            <div class="tm-form-field">
+              <label>收件人 (选填)</label>
+              <input type="text" id="ed-to" maxlength="24" placeholder="如：最珍贵的你" />
+            </div>
+            <div class="tm-form-field">
+              <label>署名 (选填)</label>
+              <input type="text" id="ed-from" maxlength="24" placeholder="如：圣诞老人" />
+            </div>
+            <div class="tm-form-field">
+              <label>日期 (选填)</label>
+              <input type="text" id="ed-date" maxlength="18" placeholder="如：2026.12.25" />
+            </div>
+          </div>
+          <div class="tm-btn-row">
+            <button type="button" class="tm-sec-btn" id="ed-preview-btn">👁️ 预览当前祝福</button>
+            <button type="button" class="tm-sec-btn" id="ed-cancel">取消</button>
+            <button type="submit" class="tm-primary-btn">✨ 保存并点亮星光祝福</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+  <!-- 4) 圣诞树装扮工坊（管理挂树照片 & 树前 3D 吉祥物） -->
+  <div class="tm-modal" id="tree-manage-modal">
+    <div class="tm-card">
+      <div class="tm-card-head">
+        <h3>🎄 22米圣树拍立得照片 & 3D吉祥物工坊</h3>
+        <button class="close-btn" id="mg-close">✕</button>
+      </div>
+      <div class="tm-tabs">
+        <button class="tm-tab-btn active" data-tab="photos">🖼️ 树上照片 (<span id="mg-photo-cnt">10</span>)</button>
+        <button class="tm-tab-btn" data-tab="mascots">🧸 3D跳舞吉祥物 (<span id="mg-mascot-cnt">2</span>)</button>
+      </div>
+      <div style="font-size: 12px; color: #b6c8e8; margin-bottom: 10px; line-height: 1.45;">
+        点击照片可放大欣赏或转成 3D 吉祥物；广场上的吉祥物会自动跳<strong>刀马舞、击掌、追跑、打滚</strong>，点击会蹦跳空翻，按住还能拎到半空！
+      </div>
+      <div class="tm-grid" id="mg-photos-grid"></div>
+      <div class="tm-grid" id="mg-mascots-grid" hidden></div>
+      <div class="tm-btn-row">
+        <button type="button" class="tm-sec-btn" id="mg-edit-blessing-btn">💌 编辑祝福语</button>
+        <button type="button" class="tm-sec-btn" id="mg-upload-mascot-btn">🧸 上传做3D吉祥物</button>
+        <button type="button" class="tm-primary-btn" id="mg-upload-photo-btn">🖼️ 上传照片挂上树</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5) 对齐虚线小人生成 3D 充气吉祥物工坊 -->
+  <div class="tm-modal" id="mascot-align-modal">
+    <div class="tm-card" style="width: min(460px, 94vw);">
+      <div class="tm-card-head">
+        <h3>🧸 对齐虚线生成 3D 跳舞吉祥物</h3>
+      </div>
+      <div style="font-size: 12px; color: #c4d4f2; margin-bottom: 8px; line-height: 1.4;">
+        拖动/滚轮缩放图片对准金色虚线；若只有大头照或半身照，点<strong>「🙂 只有头像」</strong>即可自动穿上圣诞红毛衣并补齐四肢！
+      </div>
+      <div id="al-stage">
+        <img id="al-img" alt="" />
+        <canvas id="al-fill"></canvas>
+        <canvas id="al-tpl"></canvas>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px;">
+        <label style="font-size: 11px; color: #c8d6f0;">缩放
+          <input type="range" id="al-scale" min="0.2" max="4.5" step="0.02" value="1" style="width: 100%;" />
+        </label>
+        <label style="font-size: 11px; color: #c8d6f0;">旋转
+          <input type="range" id="al-rot" min="-45" max="45" step="1" value="0" style="width: 100%;" />
+        </label>
+      </div>
+      <div class="tm-btn-row" style="justify-content: space-between;">
+        <button type="button" class="tm-sec-btn" id="al-head-btn">🙂 只有头像：放进圆圈穿红毛衣</button>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="tm-sec-btn" id="al-cancel">取消</button>
+          <button type="button" class="tm-primary-btn" id="al-ok">✨ 生成3D吉祥物</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6) 默认常驻静默 AI 手势解码源 + 星光光标（屏幕零摄像头画面框、零开关打扰） -->
+  <video id="gesture-video" autoplay playsinline webkit-playsinline="true" muted aria-hidden="true"></video>
+  <div id="gesture-cursor"></div>
+  <div id="gesture-box"></div>
+
+  <!-- 7) 手机端双拇指虚拟摇杆与动作键组（触屏设备自动激活） -->
+  <div id="mobile-touch-controls">
+    <div id="touch-joystick" aria-label="移动虚拟摇杆">
+      <div id="touch-joystick-knob"></div>
+    </div>
+    <div id="touch-action-pad">
+      <button type="button" class="touch-act-btn" id="touch-btn-snowball">❄️ 雪球</button>
+      <button type="button" class="touch-act-btn primary-jump" id="touch-btn-jump">⬆️ 跳跃</button>
+    </div>
+  </div>
+
+  <div id="toast-wish">🎄 欢迎来到极光圣诞奇幻乐园！✨</div>
+
+  <script>
+    if (location.search.indexOf('desktop=1') !== -1) {
+      setInterval(function () { fetch('/__heartbeat').catch(function () {}); }, 2500);
+      window.addEventListener('pagehide', function () {
+        if (navigator.sendBeacon) navigator.sendBeacon('/__close');
+      });
+    }
+  </script>
+  <script type="module" src="./src/main.js?v=38.1"></script>
+</body>
+</html>
